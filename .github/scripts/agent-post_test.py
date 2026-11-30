@@ -82,6 +82,17 @@ class ChangedLines(unittest.TestCase):
         self.assertIsNone(post.anchor("commit 0123 message", None, ranges))
 
 
+class GhCommand(unittest.TestCase):
+    def test_method_becomes_a_flag_and_the_body_goes_through_input(self):
+        self.assertEqual(post.gh_command(("user",), False), ["gh", "api", "user"])
+        self.assertEqual(post.gh_command(("GET", "repos/o/r/issues", "q=1"), False),
+                         ["gh", "api", "repos/o/r/issues", "q=1"])
+        self.assertEqual(post.gh_command(("POST", "repos/o/r/issues/1/comments"), True),
+                         ["gh", "api", "-X", "POST", "--input", "-", "repos/o/r/issues/1/comments"])
+        self.assertEqual(post.gh_command(("DELETE", "repos/o/r/pulls/comments/9"), False),
+                         ["gh", "api", "-X", "DELETE", "repos/o/r/pulls/comments/9"])
+
+
 class Report(unittest.TestCase):
     def test_strip_frontmatter_removes_only_the_leading_block(self):
         text = "---\ndate: 2026-11-30\nhead: abc\n---\n\n## Section\n\n---\nrule\n"

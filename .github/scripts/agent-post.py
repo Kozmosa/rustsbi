@@ -31,11 +31,26 @@ MENTION = re.compile(r"(?<![\w" + BT + r"])@([A-Za-z0-9][A-Za-z0-9-]*)")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
+def gh_command(args, has_stdin):
+    """The gh argv for one api call: a leading "GET", "POST", "PATCH" or
+    "DELETE" becomes -X <METHOD>; a request body goes in through --input -."""
+    method = None
+    if args and args[0] in ("GET", "POST", "PATCH", "DELETE"):
+        method, args = args[0], args[1:]
+    cmd = ["gh", "api"]
+    if method and method != "GET":
+        cmd += ["-X", method]
+    if has_stdin:
+        cmd += ["--input", "-"]
+    return cmd + list(args)
+
+
 def gh(*args, stdin=None):
     """Run one gh api call and return the parsed JSON body."""
-    result = subprocess.run(["gh", "api", *args], input=stdin, text=True, capture_output=True)
+    cmd = gh_command(args, stdin is not None)
+    result = subprocess.run(cmd, input=stdin, text=True, capture_output=True)
     if result.returncode != 0:
-        sys.exit("::error::gh " + " ".join(args) + " failed: " + result.stderr.strip())
+        sys.exit("::error::gh " + " ".join(cmd[1:]) + " failed: " + result.stderr.strip())
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
