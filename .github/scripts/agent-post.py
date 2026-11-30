@@ -148,6 +148,8 @@ def anchor(path, line, ranges):
     if not path or not isinstance(line, int) or path not in ranges:
         return None
     spans = ranges[path]
+    if not spans:
+        return None
     if any(a <= line <= b for a, b in spans):
         return line
     return min((x for a, b in spans for x in (a, b)), key=lambda x: (abs(x - line), x))
@@ -184,8 +186,7 @@ def summary_text(pr, meta, comments, checks, model, mode, inline):
     c = counts(comments)
     verdict = verdict_of(checks)
     return "\n".join([
-        MARKER,
-        "## Agent review of " + pr["title"].strip(),
+        "## Agent review of " + neutralise(pr["title"].strip()),
         "",
         "Reviewed " + BT + meta.get("base", "?")[:12] + ".." + meta.get("head", "?")[:12] + BT
         + " (" + pr["url"] + ") against " + BT + "docs/src/guidelines" + BT
@@ -200,6 +201,19 @@ def summary_text(pr, meta, comments, checks, model, mode, inline):
         + str(verdict.get("overall", "?")) + "**.",
         "",
     ])
+
+
+def review_body(report, summary):
+    """The summary comment's body: the marker first (so the next run can find
+    and edit this comment), then the assembled review with its SUMMARY
+    placeholder replaced. Only the model-written report is neutralised; the
+    marker and the summary are ours, and neutralising would strip the marker."""
+    report = strip_frontmatter(report)
+    if "<!-- SUMMARY -->" in report:
+        report = report.replace("<!-- SUMMARY -->", summary, 1)
+    else:
+        report = summary + "\n\n" + report
+    return MARKER + "\n" + neutralise(report)
 
 
 def step_summary(post):
@@ -244,20 +258,15 @@ def cmd_review(a):
             continue
         payload.append({"path": file, "line": line, "side": "RIGHT", "body": render_inline(c)})
 
-    report = neutralise(strip_frontmatter(read_text(a.report)))
-    summary = summary_text(pr, meta, comments, checks, a.model, a.mode, len(payload))
-    if "<!-- SUMMARY -->" in report:
-        report = report.replace("<!-- SUMMARY -->", summary, 1)
-    else:
-        report = summary + "\n\n" + report
-
-    # 1. The summary comment: edited in place when it already exists.
     # The comment trigger listens for the configured login: the review account
     # when AGENT_BOT_LOGIN is set, the placeholder otherwise.
     trigger = os.environ.get("AGENT_BOT_LOGIN") or "rustsbi-agent"
     footer = ("\n\n---\nPosted by the agent review workflow. Re-run it from the Actions tab or "
               "with a comment " + BT + "@" + trigger + " review" + BT + ".\n")
-    body = report + footer
+    summary = summary_text(pr, meta, comments, checks, a.model, a.mode, len(payload))
+    body = review_body(read_text(a.report), summary) + footer
+
+    # 1. The summary comment: edited in place when it already exists.
     existing = find_summary_comment(repo, number, me)
     if existing:
         comment = gh("PATCH", f"repos/{repo}/issues/comments/{existing['id']}",
@@ -303,8 +312,7 @@ def cmd_blocked(a):
     verdict = verdict_of(checks)
     reason = verdict.get("blocking_reason", "the deterministic checks did not permit a review")
     head = head_of(checks, pr["headRefOid"])
-    body = "\n".join([
-        MARKER,
+    body = MARKER + "\n" + neutralise("\n".join([
         "## Agent review of " + pr["title"].strip(),
         "",
         BT + head[:12] + BT + ": the deterministic checks did not permit a model pass, "
@@ -316,7 +324,7 @@ def cmd_blocked(a):
         "",
         read_text(a.report) if os.path.exists(a.report) else "(no report was written)",
         "</details>",
-    ])
+    ]))
     existing = find_summary_comment(repo, number, me)
     if existing:
         comment = gh("PATCH", f"repos/{repo}/issues/comments/{existing['id']}", stdin=json.dumps({"body": body}))

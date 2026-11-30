@@ -499,13 +499,14 @@ fn run_agent(prompt: &str, agent: &str) -> (String, Option<Value>) {
 /// Parse `pi -p --mode json` output. Returns the final assistant text, a
 /// usage envelope, and the final error message when the run did not complete.
 ///
-/// Events (one JSON object per line): the assistant text is the concatenation
-/// of `text` blocks in assistant `message_end` events; each carries
-/// `usage` {input, output, cacheRead, cacheWrite, totalTokens} and
-/// `cost.total`. A `stopReason` of `error` or an `auto_retry_end` with
-/// `success: false` means the run did not finish.
+/// Events (one JSON object per line). Only the last assistant `message_end`
+/// is the answer: with tools enabled, earlier assistant messages narrate tool
+/// calls, and their text must not reach `extract_json`. Usage is summed over
+/// every assistant message; each carries `usage` {input, output, cacheRead,
+/// cacheWrite, totalTokens} and `cost.total`. A `stopReason` of `error` or
+/// an `auto_retry_end` with `success: false` means the run did not finish.
 pub fn parse_pi_output(text: &str) -> (String, Option<Value>, Option<String>) {
-    let mut chunks: Vec<String> = Vec::new();
+    let mut answer = String::new();
     let mut usage = json!({
         "input_tokens": 0i64,
         "cache_creation_input_tokens": 0i64,
@@ -529,15 +530,18 @@ pub fn parse_pi_output(text: &str) -> (String, Option<Value>, Option<String>) {
             Some("message_end") if ev["message"]["role"] == "assistant" => {
                 let message = &ev["message"];
                 num_turns += 1;
+                let mut text = String::new();
                 if let Some(items) = message.get("content").and_then(Value::as_array) {
                     for item in items {
                         if item["type"] == "text" {
                             if let Some(t) = item.get("text").and_then(Value::as_str) {
-                                chunks.push(t.to_string());
+                                text.push_str(t);
                             }
                         }
                     }
                 }
+                // The last assistant message is the answer; overwrite earlier ones.
+                answer = text;
                 let u = &message["usage"];
                 for (dst, src) in [
                     ("input_tokens", "input"),
@@ -551,7 +555,7 @@ pub fn parse_pi_output(text: &str) -> (String, Option<Value>, Option<String>) {
                     }
                 }
                 cost_total += u["cost"]["total"].as_f64().unwrap_or(0.0);
-                if model.is_null() {
+                if model.is_null() && message.get("provider").is_some() {
                     model = json!({
                         "provider": message.get("provider").cloned().unwrap_or(Value::Null),
                         "model": message.get("model").cloned().unwrap_or(Value::Null),
@@ -578,8 +582,8 @@ pub fn parse_pi_output(text: &str) -> (String, Option<Value>, Option<String>) {
             _ => {}
         }
     }
-    if error.is_none() && chunks.is_empty() {
-        error = Some("pi returned no assistant message".to_string());
+    if error.is_none() && answer.trim().is_empty() {
+        error = Some("pi returned no assistant text".to_string());
     }
     let envelope = json!({
         "usage": usage,
@@ -589,7 +593,7 @@ pub fn parse_pi_output(text: &str) -> (String, Option<Value>, Option<String>) {
         "model": model,
         "agent": "pi",
     });
-    (chunks.join(""), Some(envelope), error)
+    (answer, Some(envelope), error)
 }
 
 fn py_num(v: Option<&Value>) -> String {
@@ -709,7 +713,7 @@ mod pi_tests {
     );
 
     #[test]
-    fn concatenates_assistant_text_and_sums_usage() {
+    fn keeps_the_last_assistant_text_and_sums_usage() {
         let text = concat!(
             "{\"type\":\"session\",\"version\":3,\"id\":\"s-1\"}\n",
             "{\"type\":\"agent_start\"}\n",
@@ -719,7 +723,7 @@ mod pi_tests {
         );
         let (answer, usage, error) = parse_pi_output(text);
         assert_eq!(error, None);
-        assert_eq!(answer, "[] trailing");
+        assert_eq!(answer, " trailing");
         let usage = usage.expect("envelope");
         assert_eq!(usage["usage"]["input_tokens"], 11);
         assert_eq!(usage["usage"]["output_tokens"], 3);
@@ -745,6 +749,6 @@ mod pi_tests {
     #[test]
     fn no_assistant_message_is_an_error() {
         let (_, _, error) = parse_pi_output(SESSION);
-        assert_eq!(error.as_deref(), Some("pi returned no assistant message"));
+        assert_eq!(error.as_deref(), Some("pi returned no assistant text"));
     }
 }

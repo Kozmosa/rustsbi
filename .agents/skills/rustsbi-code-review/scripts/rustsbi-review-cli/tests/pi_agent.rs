@@ -10,6 +10,9 @@ const CLI: &str = env!("CARGO_BIN_EXE_rustsbi-review-cli");
 
 const SESSION: &str = concat!(
     "{\"type\":\"session\",\"version\":3,\"id\":\"s-7\"}\n",
+    // A tool-narrating message whose text contains brackets must not leak
+    // into the answer.
+    "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Reading [the] index first.\"}],\"usage\":{\"input\":10,\"output\":5,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":15,\"cost\":{\"total\":0}},\"stopReason\":\"toolUse\"}}\n",
     "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"file\\\":\\\"a.rs\\\",\\\"line\\\":1,\\\"persona\\\":\\\"development\\\",\\\"title\\\":\\\"x\\\",\\\"body\\\":\\\"y\\\"}]\"}],\"provider\":\"deepseek\",\"model\":\"deepseek-chat\",\"usage\":{\"input\":120,\"output\":30,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":150,\"cost\":{\"total\":0.001}},\"stopReason\":\"stop\"}}\n",
     "{\"type\":\"agent_end\",\"messages\":[]}\n",
 );
@@ -122,8 +125,8 @@ fn pi_pass_runs_print_mode_read_only_and_records_usage() {
         serde_json::from_slice(&std::fs::read(root.join("comments.json.usage.json")).unwrap())
             .unwrap();
     assert_eq!(usage["agent"], "pi");
-    assert_eq!(usage["usage"]["input_tokens"], 120);
-    assert_eq!(usage["usage"]["output_tokens"], 30);
+    assert_eq!(usage["usage"]["input_tokens"], 130);
+    assert_eq!(usage["usage"]["output_tokens"], 35);
     assert_eq!(usage["model"]["model"], "deepseek-chat");
     assert_eq!(usage["personas"].as_array().unwrap().len(), 3);
 }

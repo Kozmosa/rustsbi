@@ -76,6 +76,7 @@ class ChangedLines(unittest.TestCase):
         self.assertIsNone(post.anchor(None, 9, ranges))
         self.assertIsNone(post.anchor("a.rs", "9", ranges))
         self.assertIsNone(post.anchor("a.rs", None, ranges))
+        self.assertIsNone(post.anchor("c.rs", 3, {"c.rs": []}), "a deleted-only file has no line to anchor to")
 
     def test_comments_on_commit_messages_do_not_anchor(self):
         ranges = {"a.rs": [(1, 1)]}
@@ -130,6 +131,22 @@ class Rendering(unittest.TestCase):
         self.assertIn(post.FENCE + "rustdiff\n+ unsafe { }\n" + post.FENCE, out)
         self.assertIn("**Fix.** Add one.", out)
 
+    def test_review_body_keeps_the_marker_and_replaces_the_summary(self):
+        report = "---\ndate: x\n---\n\n<!-- SUMMARY -->\n\n## Section\n\nMention @someone here. <!-- hidden -->"
+        body = post.review_body(report, "SUMMARY TEXT")
+        self.assertTrue(body.startswith(post.MARKER + "\n"))
+        self.assertNotIn("<!-- SUMMARY -->", body)
+        self.assertIn("SUMMARY TEXT\n\n## Section", body)
+        self.assertNotIn("<!-- hidden -->", body)
+        self.assertIn(post.BT + "@someone" + post.BT, body)
+        bare = "## Only a section"
+        self.assertTrue(post.review_body(bare, "S").startswith(post.MARKER + "\nS\n\n## Only"))
+
+    def test_summary_text_neutralises_the_pull_request_title(self):
+        text = post.summary_text({"title": "Add @luojia65 <!-- x -->", "url": "u"}, {"base": "b", "head": "h"}, [], {}, "m", "combined", 0)
+        self.assertIn(post.BT + "@luojia65" + post.BT, text)
+        self.assertNotIn("<!--", text)
+
     def test_counts_and_summary_table(self):
         comments = [{"severity": "critical"}, {"severity": "nit"}, {"severity": "nit"}, {}]
         self.assertEqual(post.counts(comments), {"critical": 1, "major": 0, "minor": 1, "nit": 2})
@@ -137,7 +154,7 @@ class Rendering(unittest.TestCase):
         meta = {"base": "b" * 40, "head": "h" * 40}
         checks = {"verdict": {"overall": "passed"}}
         text = post.summary_text(pr, meta, comments, checks, "deepseek/deepseek-chat", "combined", 2)
-        self.assertTrue(text.startswith(post.MARKER))
+        self.assertTrue(text.startswith("## Agent review of"))
         self.assertIn("| 1 | 0 | 1 | 2 | 2 |", text)
         self.assertIn("**passed**", text)
 
