@@ -44,6 +44,20 @@ def load(path):
         return json.load(f)
 
 
+def current_login():
+    """The account behind GH_TOKEN. The default GITHUB_TOKEN cannot call
+    /user (403 "Resource not accessible by integration") and posts as
+    github-actions[bot]; AGENT_LOGIN overrides the lookup."""
+    if os.environ.get("AGENT_LOGIN"):
+        return os.environ["AGENT_LOGIN"]
+    try:
+        return gh("user")["login"]
+    except SystemExit:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            return "github-actions[bot]"
+        raise
+
+
 def strip_frontmatter(text):
     """Drop the assembled review's leading YAML frontmatter; the summary says it."""
     if text.startswith("---\n"):
@@ -201,7 +215,7 @@ def cmd_review(a):
     pr, meta, comments, checks = load(a.pr), load_kv(a.meta), load(a.comments), load(a.checks)
     repo = os.environ["GITHUB_REPOSITORY"]
     number = pr["number"]
-    me = gh("user")["login"]
+    me = current_login()
     head = pr["headRefOid"]
     ranges = changed_lines(meta["base"], meta["head"])
 
@@ -267,7 +281,7 @@ def cmd_blocked(a):
         checks = {"verdict": {"overall": "error", "blocking_reason": "the checks did not produce a report"}}
     repo = os.environ["GITHUB_REPOSITORY"]
     number = pr["number"]
-    me = gh("user")["login"]
+    me = current_login()
     verdict = verdict_of(checks)
     reason = verdict.get("blocking_reason", "the deterministic checks did not permit a review")
     head = head_of(checks, pr["headRefOid"])
