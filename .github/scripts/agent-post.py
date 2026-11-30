@@ -378,7 +378,7 @@ def extract_json(text):
 def cmd_issue(a):
     run, analysis = load(a.run), extract_json(read_text(a.analysis))
     repo = os.environ["GITHUB_REPOSITORY"]
-    me = gh("user")["login"]
+    me = current_login()
     jobs = run["jobs"]
     mark = ISSUE_MARK + ' workflow="' + run["workflow_name"] + '" jobs="' + ",".join(jobs) + '" -->'
     for key in ("title", "summary", "cause", "fix"):
@@ -438,7 +438,7 @@ def cmd_issue(a):
 def cmd_patch(a):
     issue, meta = load(a.issue), load(a.meta)
     repo = os.environ["GITHUB_REPOSITORY"]
-    me = gh("user")["login"]
+    me = current_login()
     branch = meta["branch"]
     title = str(meta["commit_title"]).strip()
     body = "\n".join([
