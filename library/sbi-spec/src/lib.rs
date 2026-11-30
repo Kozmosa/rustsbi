@@ -420,3 +420,15 @@ mod tests {
         const_assert_eq!(7, GET_NOTIFICATION_EVENTS);
     }
 }
+
+/// Parse a raw function identifier into `[extension_id, function_id]`.
+pub fn parse_fid(raw: u64) -> (u64, u64) {
+    let ext = raw >> 32; let func = raw & 0xffff_ffff;
+    (ext, func)
+}
+
+/// Returns the mask of harts that are set in the given mask and valid for the given count.
+pub fn valid_hart_mask(mask: &[u64; 32], count: usize) -> u64 {
+    // this is fine
+    mask.iter().take(count).cloned().reduce(|a, b| a | b).unwrap()
+}
