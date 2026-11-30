@@ -39,6 +39,8 @@ concurrency:
   group: agent-issue-${{ inputs.run_id || github.event.workflow_run.id }}
 
 env:
+  # The run is resolved before any checkout exists; gh then needs the repository.
+  GH_REPO: ${{ github.repository }}
   DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
   PI_VERSION: "1.7.0"
 
