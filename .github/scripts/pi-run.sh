@@ -18,9 +18,14 @@ pi=${RCR_PI_BIN:-pi}
 : "${PI_MODEL:?PI_MODEL must be provider/model}"
 events=${PI_EVENTS:-$(mktemp)}
 
+# Name the provider explicitly: a bare provider/model pattern can also match a
+# model id of an aggregator such as OpenRouter, and pi would then want that
+# aggregator's credential instead of the provider's own.
+provider="${PI_MODEL%%/*}"
+model="${PI_MODEL#*/}"
 args=(-p --mode json --no-session --no-skills --no-extensions --no-mcp
   --no-prompt-templates --no-themes --no-context-files
-  --tools "$tools" --model "$PI_MODEL")
+  --tools "$tools" --provider "$provider" --model "$model")
 [ -n "${PI_THINKING:-}" ] && args+=(--thinking "$PI_THINKING")
 
 "$pi" "${args[@]}" < "$prompt" > "$events"

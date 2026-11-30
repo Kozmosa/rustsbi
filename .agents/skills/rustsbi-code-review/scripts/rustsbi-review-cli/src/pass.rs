@@ -290,10 +290,23 @@ fn run_agent(prompt: &str, agent: &str) -> (String, Option<Value>) {
                 .iter()
                 .map(|s| s.to_string()),
             );
-            // Pin the model per pass with RCR_MODEL as provider/model.
+            // Pin the model per pass with RCR_MODEL as provider/model. The
+            // provider is named explicitly: a bare pattern such as
+            // deepseek/deepseek-chat also matches an OpenRouter model id, and
+            // pi would then look for that provider's credential.
             if let Ok(m) = std::env::var("RCR_MODEL") {
-                cmd.push("--model".to_string());
-                cmd.push(m);
+                match m.split_once('/') {
+                    Some((provider, model)) => {
+                        cmd.push("--provider".to_string());
+                        cmd.push(provider.to_string());
+                        cmd.push("--model".to_string());
+                        cmd.push(model.to_string());
+                    }
+                    None => {
+                        cmd.push("--model".to_string());
+                        cmd.push(m);
+                    }
+                }
             }
             if let Ok(t) = std::env::var("RCR_THINKING") {
                 cmd.push("--thinking".to_string());

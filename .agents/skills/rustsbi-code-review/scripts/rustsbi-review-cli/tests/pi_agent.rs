@@ -99,8 +99,10 @@ fn pi_pass_runs_print_mode_read_only_and_records_usage() {
         "--no-extensions",
         "--tools",
         "read,grep,find,ls",
+        "--provider",
+        "deepseek",
         "--model",
-        "deepseek/deepseek-chat",
+        "deepseek-chat",
     ] {
         assert!(argv.lines().any(|a| a == flag), "argv lacks {flag}: {argv}");
     }
