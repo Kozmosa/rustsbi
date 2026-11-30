@@ -73,6 +73,14 @@ jobs:
           sha="$(gh run view "$RUN_ID" --json headSha --jq .headSha)"
           echo "head_sha=$sha" >> "$GITHUB_OUTPUT"
 
+      # The tree the failed run used, for the model to read.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.run.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          clean: false
+
       # The scripts and prompts come from the workflow's own ref: the analyzed
       # commit may predate them.
       - uses: actions/checkout@v7
@@ -80,19 +88,12 @@ jobs:
           path: agent-workflow
           persist-credentials: false
 
-      # The tree the failed run used, for the model to read.
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ steps.run.outputs.head_sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
       - uses: ./.github/actions/setup-pi
         with:
           version: ${{ env.PI_VERSION }}
 
       - name: Analyze the failure and open or update the issue
-        run: .github/scripts/agent-issue.sh "$RUN_ID"
+        run: '"$AGENT_WORKFLOW_ROOT/.github/scripts/agent-issue.sh" "$RUN_ID"'
 
       - name: Upload the triage artifacts
         if: always()
