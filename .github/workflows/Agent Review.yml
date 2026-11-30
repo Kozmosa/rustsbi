@@ -73,6 +73,7 @@ jobs:
       MODEL: ${{ inputs.model || 'deepseek-chat' }}
       THINKING: ${{ inputs.thinking || '' }}
       GH_TOKEN: ${{ secrets.AGENT_BOT_TOKEN || github.token }}
+      AGENT_BOT_LOGIN: $${ vars.AGENT_BOT_LOGIN || 'rustsbi-agent' }}
     steps:
       - name: Require the model credential
         run: |

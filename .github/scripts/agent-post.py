@@ -252,8 +252,11 @@ def cmd_review(a):
         report = summary + "\n\n" + report
 
     # 1. The summary comment: edited in place when it already exists.
+    # The comment trigger listens for the configured login: the review account
+    # when AGENT_BOT_LOGIN is set, the placeholder otherwise.
+    trigger = os.environ.get("AGENT_BOT_LOGIN") or "rustsbi-agent"
     footer = ("\n\n---\nPosted by the agent review workflow. Re-run it from the Actions tab or "
-              "with a comment " + BT + "@" + me + " review" + BT + ".\n")
+              "with a comment " + BT + "@" + trigger + " review" + BT + ".\n")
     body = report + footer
     existing = find_summary_comment(repo, number, me)
     if existing:
