@@ -55,6 +55,7 @@ jobs:
       PI_MODEL: deepseek/${{ inputs.model || 'deepseek-chat' }}
       PI_THINKING: ${{ inputs.thinking || '' }}
       GH_TOKEN: ${{ secrets.AGENT_ISSUE_TOKEN || github.token }}
+      AGENT_WORKFLOW_ROOT: ${{ github.workspace }}/agent-workflow
     steps:
       - name: Require the model credential
         run: |
@@ -72,6 +73,14 @@ jobs:
           sha="$(gh run view "$RUN_ID" --json headSha --jq .headSha)"
           echo "head_sha=$sha" >> "$GITHUB_OUTPUT"
 
+      # The scripts and prompts come from the workflow's own ref: the analyzed
+      # commit may predate them.
+      - uses: actions/checkout@v7
+        with:
+          path: agent-workflow
+          persist-credentials: false
+
+      # The tree the failed run used, for the model to read.
       - uses: actions/checkout@v7
         with:
           ref: ${{ steps.run.outputs.head_sha }}

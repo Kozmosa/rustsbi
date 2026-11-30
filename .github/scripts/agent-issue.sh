@@ -10,7 +10,9 @@ run_id=$1
 out="$RUNNER_TEMP/agent-issue"
 rm -rf "$out"
 mkdir -p "$out"
-scripts="$(git rev-parse --show-toplevel)/.github/scripts"
+# Scripts and prompts live in the workflow's own checkout, which may be newer
+# than the tree the failed run used (the one checked out here for the model).
+root="${AGENT_WORKFLOW_ROOT:-$(git rev-parse --show-toplevel)}"
 
 [ -n "${DEEPSEEK_API_KEY:-}" ] || { echo "::error::DEEPSEEK_API_KEY is not set"; exit 1; }
 gh run view "$run_id" --json databaseId,workflowName,headSha,headBranch,conclusion,url,jobs \
@@ -40,7 +42,7 @@ python3 - "$out" <<'PY'
 import json, os, sys
 out = sys.argv[1]
 run = json.load(open(os.path.join(out, "run.short.json")))
-prompt = open(".github/agent/prompts/issue-triage.md", encoding="utf-8").read()
+prompt = open(os.path.join(os.environ["AGENT_WORKFLOW_ROOT"], ".github/agent/prompts/issue-triage.md"), encoding="utf-8").read()
 log = open(os.path.join(out, "failed.tail.log"), encoding="utf-8", errors="replace").read()
 if len(log) > 60000:
     log = "... (truncated) ...\n" + log[-60000:]
@@ -55,7 +57,7 @@ for key, value in values.items():
 open(os.path.join(out, "prompt.md"), "w", encoding="utf-8").write(prompt)
 PY
 
-PI_EVENTS="$out/pi-events.jsonl" "$scripts/pi-run.sh" "$out/prompt.md" > "$out/analysis.md"
-python3 "$scripts/agent-post.py" issue \
+PI_EVENTS="$out/pi-events.jsonl" "$root/.github/scripts/pi-run.sh" "$out/prompt.md" > "$out/analysis.md"
+python3 "$root/.github/scripts/agent-post.py" issue \
   --run "$out/run.short.json" --analysis "$out/analysis.md" --log "$out/failed.tail.log" \
   --labels "$out/labels.txt" --out "$out/post.json"
