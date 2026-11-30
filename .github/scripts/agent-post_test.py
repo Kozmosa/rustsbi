@@ -83,6 +83,23 @@ class ChangedLines(unittest.TestCase):
         self.assertIsNone(post.anchor("commit 0123 message", None, ranges))
 
 
+class ExtractJson(unittest.TestCase):
+    def test_accepts_a_bare_object_and_a_fenced_one(self):
+        bare = '{"title": "t", "labels": ["C-bug"]}'
+        self.assertEqual(post.extract_json(bare), json.loads(bare))
+        fenced = "Here it is:\n" + post.FENCE + "json\n" + bare + "\n" + post.FENCE + "\ndone"
+        self.assertEqual(post.extract_json(fenced), json.loads(bare))
+
+    def test_strips_html_comments_first(self):
+        self.assertEqual(post.extract_json("<!-- x -->{\"a\": 1}"), {"a": 1})
+
+    def test_rejects_missing_or_invalid_json(self):
+        with self.assertRaises(SystemExit):
+            post.extract_json("no json here")
+        with self.assertRaises(SystemExit):
+            post.extract_json("{not json}")
+
+
 class GhCommand(unittest.TestCase):
     def test_method_becomes_a_flag_and_the_body_goes_through_input(self):
         self.assertEqual(post.gh_command(("user",), False), ["gh", "api", "user"])
