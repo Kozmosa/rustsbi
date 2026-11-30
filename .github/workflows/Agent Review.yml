@@ -83,6 +83,13 @@ jobs:
             exit 1
           fi
 
+      # The scripts come from the workflow's own ref, which the pull request
+      # head may predate; the skill's CLI is built from the head.
+      - uses: actions/checkout@v7
+        with:
+          path: agent-workflow
+          persist-credentials: false
+
       # The pull request head, not the merge commit: the skill reviews and
       # checks exactly the commits the author pushed.
       - uses: actions/checkout@v7
