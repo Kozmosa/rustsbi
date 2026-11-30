@@ -19,8 +19,12 @@ mode=$2
 model=$3
 thinking=${4:-}
 
-root="$(git rev-parse --show-toplevel)"
-skill="$root/.agents/skills/rustsbi-code-review"
+# The posting script comes from the workflow's own checkout, which may be newer
+# than the pull request head checked out here.
+root="${AGENT_WORKFLOW_ROOT:-$(git rev-parse --show-toplevel)}"
+skill="$(git rev-parse --show-toplevel)/.agents/skills/rustsbi-code-review"
+# The nested checkout of the workflow's scripts must not count as a dirty tree.
+echo "agent-workflow/" >> "$(git rev-parse --show-toplevel)/.git/info/exclude"
 out="$RUNNER_TEMP/agent-review"
 rm -rf "$out"
 mkdir -p "$out"

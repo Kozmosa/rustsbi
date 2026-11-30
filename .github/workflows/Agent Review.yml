@@ -73,7 +73,8 @@ jobs:
       MODEL: ${{ inputs.model || 'deepseek-chat' }}
       THINKING: ${{ inputs.thinking || '' }}
       GH_TOKEN: ${{ secrets.AGENT_BOT_TOKEN || github.token }}
-      AGENT_BOT_LOGIN: ${ vars.AGENT_BOT_LOGIN || 'rustsbi-agent' }}
+      AGENT_BOT_LOGIN: ${{ vars.AGENT_BOT_LOGIN || 'rustsbi-agent' }}
+      AGENT_WORKFLOW_ROOT: ${{ github.workspace }}/agent-workflow
     steps:
       - name: Require the model credential
         run: |
@@ -88,6 +89,13 @@ jobs:
         with:
           ref: refs/pull/${{ env.PR }}/head
           fetch-depth: 0
+          persist-credentials: false
+
+      # The scripts come from the workflow's own ref, which the pull request
+      # head may predate; the skill's CLI is built from the head.
+      - uses: actions/checkout@v7
+        with:
+          path: agent-workflow
           persist-credentials: false
 
       - uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -105,7 +113,7 @@ jobs:
           echo "RCR_CLI=$GITHUB_WORKSPACE/.agents/skills/rustsbi-code-review/scripts/rustsbi-review-cli/target/release/rustsbi-review-cli" >> "$GITHUB_ENV"
 
       - name: Review and post
-        run: .github/scripts/agent-review.sh "$PR" "$MODE" "$MODEL" "$THINKING"
+        run: '"$AGENT_WORKFLOW_ROOT/.github/scripts/agent-review.sh" "$PR" "$MODE" "$MODEL" "$THINKING"'
 
       - name: Upload the review artifacts
         if: always()
