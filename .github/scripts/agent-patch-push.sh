@@ -20,6 +20,8 @@ git add -A
 printf '\nSigned-off-by: %s <%s>\n' "$login" "$GIT_AUTHOR_EMAIL" >> "$out/commit.txt"
 git commit -q -F "$out/commit.txt"
 git log -1 --format='committed %h %an <%ae>%n%B'
+# The checkout kept no credentials; let git use GH_TOKEN for the push.
+gh auth setup-git
 git push --force-with-lease -u origin "$branch"
 
 python3 "$(git rev-parse --show-toplevel)/.github/scripts/agent-post.py" patch \

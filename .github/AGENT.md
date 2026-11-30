@@ -80,7 +80,7 @@ normal CI, DCO and review apply to it like to any other.
    `AGENT_BOT_TOKEN` and set `AGENT_BOT_LOGIN` to the account's login.
    Without the secret the review is posted as `github-actions[bot]`.
 3. **Issue account** (optional). `AGENT_ISSUE_TOKEN`: *Issues: read and write*,
-   *Contents: read*.
+   *Contents: read*, *Actions: read* (the workflow reads the failed run).
 4. **Patch author.** `AGENT_PATCH_TOKEN`: *Contents: read and write*,
    *Pull requests: read and write* for the account that authors the commits.
    Keep this token separate from the review token; it is the only one that can

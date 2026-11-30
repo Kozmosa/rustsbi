@@ -244,14 +244,6 @@ def find_summary_comment(repo, number, me):
     return mine[-1] if mine else None
 
 
-def upsert_issue_comment(repo, number, me, marker, body):
-    """Edit the account's latest comment carrying the marker, or create it."""
-    mine = [c for c in issue_comments(repo, number, me) if marker in c["body"]]
-    if mine:
-        return gh("PATCH", f"repos/{repo}/issues/comments/{mine[-1]['id']}", stdin=json.dumps({"body": body}))
-    return gh("POST", f"repos/{repo}/issues/{number}/comments", stdin=json.dumps({"body": body}))
-
-
 # ---------------------------------------------------------------------------
 # subcommands
 
@@ -438,7 +430,6 @@ def cmd_issue(a):
 def cmd_patch(a):
     issue, meta = load(a.issue), load(a.meta)
     repo = os.environ["GITHUB_REPOSITORY"]
-    me = current_login()
     branch = meta["branch"]
     title = str(meta["commit_title"]).strip()
     body = "\n".join([

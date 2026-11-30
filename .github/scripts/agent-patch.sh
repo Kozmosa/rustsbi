@@ -17,7 +17,7 @@ root="$(git rev-parse --show-toplevel)"
 scripts="$root/.github/scripts"
 skill="$root/.agents/skills/rustsbi-code-review"
 
-: "$DEEPSEEK_API_KEY" || { echo "::error::DEEPSEEK_API_KEY is not set"; exit 1; }
+[ -n "${DEEPSEEK_API_KEY:-}" ] || { echo "::error::DEEPSEEK_API_KEY is not set"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "::error::the checkout is not clean"; exit 1; }
 gh issue view "$issue" --json number,title,body,url,author,labels > "$out/issue.json"
 
@@ -45,13 +45,20 @@ if [ -z "$(git status --porcelain)" ]; then
   echo "::error::the model produced no change; its answer: $(head -c 2000 "$out/answer.md")"
   exit 1
 fi
-if git status --porcelain | awk '{print $2}' | xargs -r grep -Fl -- "$DEEPSEEK_API_KEY" 2>/dev/null | grep -q .; then
+if printf '%s\n' "${paths_arr[@]}" | xargs -r grep -Fl -- "$DEEPSEEK_API_KEY" 2>/dev/null | grep -q .; then
   echo "::error::the change contains the model credential; refusing to continue"
   exit 1
 fi
 
 cargo fmt --all
-paths="$(git status --porcelain | awk '{print $2}' | tr '\n' ' ')"
+# Changed paths, NUL-separated so spaces and renames survive: tracked changes
+# against HEAD plus untracked files, keeping only files that still exist.
+changed_paths() {
+  { git diff --name-only -z HEAD; git ls-files --others --exclude-standard -z; } \
+    | while IFS= read -r -d '' p; do [ -e "$p" ] && printf '%s\0' "$p"; done
+}
+mapfile -d '' paths_arr < <(changed_paths)
+paths="${paths_arr[*]}"
 
 if [ -z "${RCR_CLI:-}" ]; then
   RCR_CLI="$skill/scripts/rustsbi-review-cli/target/release/rustsbi-review-cli"

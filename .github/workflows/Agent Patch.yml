@@ -29,14 +29,14 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
+  issues: read # gh issue view on the default token; the push step uses its own
 
 concurrency:
-  group: agent-patch-${ inputs.issue }}
+  group: agent-patch-${{ inputs.issue }}
   cancel-in-progress: false
 
 env:
-  DEEPSEEK_API_KEY: ${ secrets.DEEPSEEK_API_KEY }}
+  DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
   PI_VERSION: "1.7.0"
   CARGO_TERM_COLOR: always
 
@@ -46,9 +46,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      ISSUE: ${ inputs.issue }}
-      PI_MODEL: deepseek/${ inputs.model || 'deepseek-chat' }}
-      PI_THINKING: ${ inputs.thinking || '' }}
+      ISSUE: ${{ inputs.issue }}
+      PI_MODEL: deepseek/${{ inputs.model || 'deepseek-chat' }}
+      PI_THINKING: ${{ inputs.thinking || '' }}
     steps:
       - name: Require the model credential
         run: |
@@ -68,7 +68,7 @@ jobs:
 
       - uses: ./.github/actions/setup-pi
         with:
-          version: ${ env.PI_VERSION }}
+          version: ${{ env.PI_VERSION }}
 
       - name: Build the review CLI
         run: |
@@ -78,12 +78,12 @@ jobs:
 
       - name: Draft and verify the change
         env:
-          GH_TOKEN: ${ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: .github/scripts/agent-patch.sh "$ISSUE"
 
       - name: Commit, push and open the draft pull request
         env:
-          GH_TOKEN: ${ secrets.AGENT_PATCH_TOKEN }}
+          GH_TOKEN: ${{ secrets.AGENT_PATCH_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::AGENT_PATCH_TOKEN is not set; the drafted change is in the artifacts"
@@ -95,6 +95,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: agent-patch-issue-${ inputs.issue }}
-          path: ${ runner.temp }}/agent-patch
+          name: agent-patch-issue-${{ inputs.issue }}
+          path: ${{ runner.temp }}/agent-patch
           if-no-files-found: ignore

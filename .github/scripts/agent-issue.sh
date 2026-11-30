@@ -12,7 +12,7 @@ rm -rf "$out"
 mkdir -p "$out"
 scripts="$(git rev-parse --show-toplevel)/.github/scripts"
 
-: "$DEEPSEEK_API_KEY" || { echo "::error::DEEPSEEK_API_KEY is not set"; exit 1; }
+[ -n "${DEEPSEEK_API_KEY:-}" ] || { echo "::error::DEEPSEEK_API_KEY is not set"; exit 1; }
 gh run view "$run_id" --json databaseId,workflowName,headSha,headBranch,conclusion,url,jobs \
   > "$out/run.json"
 conclusion="$(jq -r .conclusion "$out/run.json")"
@@ -27,7 +27,7 @@ if [ "$(git rev-parse HEAD)" != "$head_sha" ]; then
 fi
 jq '{workflow_name: .workflowName, head_sha: .headSha, head_branch: .headBranch, url,
      jobs: [.jobs[] | select(.conclusion == "failure") | .name]}' "$out/run.json" > "$out/run.short.json"
-jq -e '.jobs | length > 0' "$out/run.json" > /dev/null \
+jq -e '.jobs | length > 0' "$out/run.short.json" > /dev/null \
   || { echo "::error::run $run_id failed but has no failed job to analyze"; exit 1; }
 
 # The failed steps' logs; the tail is what the model sees.
