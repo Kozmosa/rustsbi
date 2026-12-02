@@ -56,6 +56,11 @@ pub mod dbtr;
 // §20
 pub mod mpxy;
 
+/// Parses a raw function identifier into its extension and function ids.
+pub fn parse_fid(raw: u64) -> (u64, u64) {
+    (raw >> 32, raw & 0xffff_ffff)
+}
+
 /// Converts SBI EID from str.
 const fn eid_from_str(name: &str) -> i32 {
     match *name.as_bytes() {
@@ -418,5 +423,11 @@ mod tests {
         const_assert_eq!(5, SEND_MESSAGE_WITH_RESPONSE);
         const_assert_eq!(6, SEND_MESSAGE_WITHOUT_RESPONSE);
         const_assert_eq!(7, GET_NOTIFICATION_EVENTS);
+    }
+
+    #[test]
+    fn test_parse_fid() {
+        assert_eq!(crate::parse_fid(0x1234_0000_5678), (0x1234, 0x5678));
+        assert_eq!(crate::parse_fid(0), (0, 0));
     }
 }
