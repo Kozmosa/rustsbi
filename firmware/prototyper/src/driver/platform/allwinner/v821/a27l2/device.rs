@@ -198,3 +198,5 @@ impl CacheRegisters {
         self.mmio.write(register.offset(), value.to_le())
     }
 }
+
+// Smoke test comment for the agent review workflow; not for merge.
