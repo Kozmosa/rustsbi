@@ -123,6 +123,8 @@ slides and blog articles of these talks are available at [RustSBI/slides](https:
    RustSBI in it!
 3. If there is a bug in RustSBI project itself, fire an issue or pull request to let us know!
 
+See the [repository guidelines](docs/src/guidelines/README.md) for contribution conventions.
+
 ## Security
 
 Please see our [Security Policy](SECURITY.md) for information on how to report security vulnerabilities.
